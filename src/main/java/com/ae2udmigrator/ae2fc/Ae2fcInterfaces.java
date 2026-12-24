@@ -70,7 +70,7 @@ final class Ae2fcInterfaces {
      * The patterns move into the interface, and so do the pattern expansion cards that let it use them; a
      * speed card, what it was crafting and what it had not handed back go into a chest beside it.
      */
-    private static NBTTagCompound assembler(final NBTTagCompound tile) {
+    static NBTTagCompound assembler(final NBTTagCompound tile) {
         final String where = "fluid assembler" + Stacks.at(tile);
         final NBTTagList cards = tile.getCompoundTag("upgrade").getTagList("Items", Constants.NBT.TAG_COMPOUND);
         final NBTTagList upgrades = new NBTTagList();
@@ -109,6 +109,7 @@ final class Ae2fcInterfaces {
         for (int i = 0; i < waiting.tagCount(); i++) {
             Stacks.spill(waiting.getCompoundTagAt(i));
         }
+        spillCraft(tile, where);
 
         for (final String key : new String[] { "inv", "upgrade", "output", "gridInv", "progress", "myPlan",
                 "waitingToSend" }) {
@@ -121,6 +122,29 @@ final class Ae2fcInterfaces {
         LegacyRewrites.log().note(where + " is an interface now, with its " + patterns.tagCount()
                 + " patterns; a molecular assembler beside it crafts them");
         return tile;
+    }
+
+    /**
+     * The ingredients of a running craft had left the network and were kept only as its pattern, so what the
+     * pattern makes is given for them.
+     */
+    private static void spillCraft(final NBTTagCompound tile, final String where) {
+        if (!tile.hasKey("myPlan", Constants.NBT.TAG_COMPOUND)) {
+            return;
+        }
+        final NBTTagCompound plan = tile.getCompoundTag("myPlan");
+        final NBTTagList outputs = plan.getCompoundTag("tag").getTagList("out", Constants.NBT.TAG_COMPOUND);
+        boolean spilled = false;
+        for (int i = 0; i < outputs.tagCount(); i++) {
+            final NBTTagCompound output = outputs.getCompoundTagAt(i);
+            if (!Stacks.isEmpty(output)) {
+                Stacks.spill(output);
+                spilled = true;
+            }
+        }
+        if (!spilled) {
+            LegacyRewrites.log().lost(where + ": the craft it was running, " + plan);
+        }
     }
 
     private static NBTTagCompound inventory(final NBTTagList items, final int size) {
